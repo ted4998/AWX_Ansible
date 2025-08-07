@@ -1,0 +1,8 @@
+---
+collections:
+  - name: community.routeros
+    version: ">=3.0.0" # Using a version range is a good practice
+  - name: ansible.posix
+    version: ">=1.5.0"
+  - name: community.general
+    version: ">=6.0.0"

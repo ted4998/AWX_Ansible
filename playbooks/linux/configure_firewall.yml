@@ -1,0 +1,29 @@
+---
+- name: Configure Firewall Rules
+  hosts: all
+  become: true
+  vars:
+    # Define ports to be opened. 
+    # This example opens SSH, HTTP, and HTTPS.
+    firewall_allowed_tcp_ports:
+      - "22/tcp"
+      - "80/tcp"
+      - "443/tcp"
+
+  tasks:
+    - name: Configure firewalld (RedHat/CentOS)
+      ansible.posix.firewalld:
+        port: "{{ item }}"
+        permanent: true
+        state: enabled
+        immediate: yes
+      loop: "{{ firewall_allowed_tcp_ports }}"
+      when: ansible_service_mgr == "firewalld"
+
+    - name: Configure UFW (Debian/Ubuntu)
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.split('/')[0] }}"
+        proto: "{{ item.split('/')[1] }}"
+      loop: "{{ firewall_allowed_tcp_ports }}"
+      when: ansible_service_mgr == "systemd" and "'ufw' in ansible_facts.services"

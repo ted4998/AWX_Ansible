@@ -1,0 +1,55 @@
+---
+# Audit logging tasks for Ubuntu
+
+- name: Install auditd
+  ansible.builtin.package:
+    name: auditd
+    state: present
+
+- name: Add audit rules for system integrity
+  ansible.builtin.copy:
+    dest: /etc/audit/rules.d/ansible-hardening.rules
+    content: |
+      -w /etc/passwd -p wa -k identity
+      -w /etc/group -p wa -k identity
+      -w /etc/shadow -p wa -k identity
+      -w /etc/sudoers -p wa -k security
+      -w /etc/ssh/sshd_config -p wa -k sshd
+      -a always,exit -F arch=b64 -S sethostname -S setdomainname -k system-locale
+      -a always,exit -F arch=b32 -S sethostname -S setdomainname -k system-locale
+
+- name: Enable and start auditd service
+  ansible.builtin.service:
+    name: auditd
+    state: started
+    enabled: yes
+
+- name: Configure auditd settings
+  ansible.builtin.copy:
+    dest: /etc/audit/auditd.conf
+    content: |
+      log_file = /var/log/audit/audit.log
+      log_format = RAW
+      log_group = root
+      priority_boost = 4
+      flush = INCREMENTAL
+      freq = 20
+      num_logs = 5
+      disp_qos = lossy
+      dispatcher = /sbin/audispd
+      name_format = NONE
+      name = mydomain
+      max_log_file = 6
+      max_log_file_action = ROTATE
+      space_left = 75
+      space_left_action = SYSLOG
+      action_mail_acct = root
+      num_logs = 5
+      reserve = 5
+      disk_full_action = SUSPEND
+      disk_error_action = SUSPEND
+
+- name: Restart auditd service
+  ansible.builtin.service:
+    name: auditd
+    state: restarted

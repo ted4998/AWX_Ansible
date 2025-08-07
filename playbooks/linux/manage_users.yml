@@ -1,0 +1,43 @@
+---
+- name: Manage Users and SSH Keys
+  hosts: all
+  become: true
+  vars:
+    # Define a list of users to manage.
+    # - name: The username
+    #   state: 'present' or 'absent'
+    #   groups: A comma-separated list of groups
+    #   ssh_key: The public SSH key content (optional)
+    managed_users:
+      - name: ansible
+        state: present
+        groups: sudo
+        ssh_key: "ssh-rsa AAAA..."
+      - name: olduser
+        state: absent
+
+  tasks:
+    - name: Ensure user accounts are in the desired state
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        state: "{{ item.state }}"
+        groups: "{{ item.groups | default(omit) }}"
+        append: yes
+      loop: "{{ managed_users }}"
+      when: item.state == 'present'
+
+    - name: Remove user accounts
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        state: absent
+        remove: yes
+      loop: "{{ managed_users }}"
+      when: item.state == 'absent'
+
+    - name: Deploy SSH keys for users
+      ansible.posix.authorized_key:
+        user: "{{ item.name }}"
+        key: "{{ item.ssh_key }}"
+        state: "{{ item.state }}"
+      loop: "{{ managed_users }}"
+      when: item.ssh_key is defined and item.state == 'present'

@@ -1,0 +1,39 @@
+---
+- name: Comprehensive Ubuntu Server Hardening
+  hosts: all
+  become: true
+  pre_tasks:
+    - name: Ensure the OS is Ubuntu
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == "Debian"
+          - ansible_distribution == "Ubuntu"
+        msg: "This playbook is intended for Ubuntu servers only."
+
+  tasks:
+    - name: Run Base Setup
+      ansible.builtin.import_tasks: tasks/01_base_setup.yml
+
+    - name: Harden SSHD
+      ansible.builtin.import_tasks: tasks/02_sshd_hardening.yml
+
+    - name: Configure Firewall
+      ansible.builtin.import_tasks: tasks/03_firewall.yml
+
+    - name: Apply Kernel Security Tuning (sysctl)
+      ansible.builtin.import_tasks: tasks/04_kernel_tuning.yml
+
+    - name: Apply Filesystem Security
+      ansible.builtin.import_tasks: tasks/05_filesystem_security.yml
+
+    - name: Configure Access Control
+      ansible.builtin.import_tasks: tasks/06_access_control.yml
+
+    - name: Configure Audit and Logging
+      ansible.builtin.import_tasks: tasks/07_audit_logging.yml
+
+    - name: Harden System Services
+      ansible.builtin.import_tasks: tasks/08_service_security.yml
+
+    - name: Configure Login Banner
+      ansible.builtin.import_tasks: tasks/09_login_banner.yml

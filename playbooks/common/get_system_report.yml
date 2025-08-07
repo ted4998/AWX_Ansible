@@ -1,0 +1,35 @@
+---
+- name: Generate System Resource Report
+  hosts: all
+  become: true
+  tasks:
+    - name: Gather facts about the system
+      ansible.builtin.setup:
+        filter:
+          - ansible_processor_vcpus
+          - ansible_memtotal_mb
+          - ansible_mounts
+          - ansible_os_family
+          - ansible_distribution_version
+
+    - name: Create report content
+      ansible.builtin.copy:
+        dest: "/tmp/system_report_{{ inventory_hostname }}.txt"
+        content: |
+          System Report for {{ inventory_hostname }}
+          =====================================
+          OS Family: {{ ansible_os_family }}
+          OS Version: {{ ansible_distribution_version }}
+          CPU Cores: {{ ansible_processor_vcpus }}
+          Total RAM: {{ ansible_memtotal_mb }} MB
+          
+          Disk Usage:
+          {% for mount in ansible_mounts %}
+          - {{ mount.mount }}: {{ (mount.size_available / 1024 / 1024) | round(2) }} MB free of {{ (mount.size_total / 1024 / 1024) | round(2) }} MB
+          {% endfor %}
+          
+    - name: Fetch the report from remote server
+      ansible.builtin.fetch:
+        src: "/tmp/system_report_{{ inventory_hostname }}.txt"
+        dest: "./reports/"
+        flat: yes

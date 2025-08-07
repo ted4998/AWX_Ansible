@@ -1,0 +1,56 @@
+---
+# Base setup tasks for Ubuntu hardening
+
+- name: Update package cache
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - curl
+      - wget
+      - vim
+      - htop
+      - net-tools
+      - python3
+      - python3-pip
+      - sudo
+      - ca-certificates
+      - gnupg
+      - lsb-release
+    state: present
+
+- name: Configure timezone
+  ansible.builtin.timezone:
+    name: "{{ timezone | default('UTC') }}"
+
+- name: Configure locale
+  ansible.builtin.locale_gen:
+    name: "{{ locale | default('en_US.UTF-8') }}"
+    state: present
+
+- name: Set system locale
+  ansible.builtin.lineinfile:
+    path: /etc/default/locale
+    line: "LANG={{ locale | default('en_US.UTF-8') }}"
+    state: present
+
+- name: Create admin user
+  ansible.builtin.user:
+    name: "{{ admin_user | default('admin') }}"
+    password: "{{ admin_password | password_hash('sha512') }}"
+    shell: /bin/bash
+    groups: sudo
+    append: yes
+    createhome: yes
+  when: admin_user is defined and admin_password is defined
+
+- name: Configure sudo for admin user
+  ansible.builtin.lineinfile:
+    path: /etc/sudoers.d/{{ admin_user | default('admin') }}
+    line: "{{ admin_user | default('admin') }} ALL=(ALL) NOPASSWD:ALL"
+    state: present
+    mode: '0440'
+  when: admin_user is defined

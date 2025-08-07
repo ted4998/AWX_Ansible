@@ -1,0 +1,23 @@
+---
+- name: Find Insecure World-Writable Files
+  hosts: all
+  become: true
+  tasks:
+    - name: Find world-writable files in /etc
+      ansible.builtin.find:
+        paths: /etc
+        recurse: yes
+        file_type: file
+        mode: "0777"
+      register: insecure_files
+
+    - name: Report found files
+      ansible.builtin.debug:
+        msg: "Found world-writable file: {{ item.path }}"
+      loop: "{{ insecure_files.files }}"
+      when: insecure_files.files | length > 0
+      
+    - name: Report if no files were found
+      ansible.builtin.debug:
+        msg: "No world-writable files found in /etc."
+      when: insecure_files.files | length == 0

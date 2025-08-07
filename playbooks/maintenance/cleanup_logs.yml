@@ -1,0 +1,24 @@
+---
+- name: Cleanup Old Logs and Temp Files
+  hosts: all
+  become: true
+  tasks:
+    - name: Find and remove old log files in /var/log
+      community.general.archive:
+        path: /var/log/*.log
+        dest: /tmp/old_logs_{{ ansible_date_time.iso8610 }}.zip
+        format: zip
+        remove: true
+      
+    - name: Clear /tmp directory
+      ansible.builtin.file:
+        path: /tmp/
+        state: absent
+      register: tmp_deleted
+      
+    - name: Recreate /tmp directory
+      ansible.builtin.file:
+        path: /tmp
+        state: directory
+        mode: '1777'
+      when: tmp_deleted.changed

@@ -1,0 +1,32 @@
+---
+- name: Install Base Packages on Linux Servers
+  hosts: all
+  become: true
+  tasks:
+    - name: Ensure base packages are installed (Debian/Ubuntu)
+      ansible.builtin.apt:
+        name:
+          - curl
+          - wget
+          - htop
+          - git
+          - vim
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - name: Ensure base packages are installed (RedHat/CentOS)
+      ansible.builtin.yum:
+        name:
+          - curl
+          - wget
+          - htop
+          - git
+          - vim
+        state: present
+        update_cache: yes
+      when: ansible_os_family == "RedHat"
+
+    - name: Print a message
+      ansible.builtin.debug:
+        msg: "Base packages have been installed on {{ inventory_hostname }}."

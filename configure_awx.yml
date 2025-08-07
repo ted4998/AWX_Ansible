@@ -1,0 +1,138 @@
+---
+- name: Configure AWX idempotently (Final Version)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    controller_host: "http://127.0.0.1"
+    controller_username: "tedadmin"
+    controller_password: "TedA@dmI!nNn"
+    controller_validate_certs: false
+    linux_server_ssh_private_key: "PLACEHOLDER_KEY - EDIT ME IN AWX UI"
+    mikrotik_router_password: "PLACEHOLDER_PASSWORD - EDIT ME IN AWX UI"
+
+  tasks:
+    - name: 1. Create or Update Manual Project
+      awx.awx.project:
+        name: "Core Infrastructure Playbooks (Local)"
+        organization: "Default"
+        scm_type: "manual"
+        local_path: "core_playbooks/ansible"
+        state: present
+        wait: true
+      register: project
+
+    - name: 2. Create or Update Linux Servers Credential
+      awx.awx.credential:
+        name: "Linux Servers - SSH"
+        credential_type: "Machine"
+        organization: "Default"
+        inputs:
+          username: "root"
+          ssh_key_data: "{{ linux_server_ssh_private_key }}"
+        state: present
+      register: linux_credential
+
+    - name: 3. Create or Update MikroTik Routers Credential
+      awx.awx.credential:
+        name: "MikroTik Routers - Credentials"
+        credential_type: "Machine"
+        organization: "Default"
+        inputs:
+          username: "admin"
+          password: "{{ mikrotik_router_password }}"
+        state: present
+      register: mikrotik_credential
+
+    - name: 3.1. Create or Update Windows Servers Credential
+      awx.awx.credential:
+        name: "Windows Servers - WinRM"
+        credential_type: "Machine"
+        organization: "Default"
+        inputs:
+          username: "Administrator"
+          password: "{{ vault_admin_password | default('ChangeMe123!') }}"
+        state: present
+      register: windows_credential
+
+    - name: 4. Create or Update Inventories
+      awx.awx.inventory:
+        name: "{{ item.name }}"
+        organization: "Default"
+        state: present
+      loop:
+        - name: "Linux Servers"
+        - name: "MikroTik Routers"
+        - name: "Windows Servers"
+
+    - name: 5. Create or Update Job Templates with Credentials
+      awx.awx.job_template:
+        name: "{{ item.name }}"
+        playbook: "{{ item.playbook }}"
+        project: "{{ project.name }}"
+        inventory: "{{ item.inventory }}"
+        credentials:
+          - "{{ item.cred_name }}"
+        become_enabled: "{{ item.become_enabled }}"
+        state: present
+      loop:
+        # OS Installation Playbooks
+        - name: "Install Ubuntu Server"
+          playbook: "playbooks/os_installation/install_ubuntu.yml"
+          inventory: "Linux Servers"
+          cred_name: "Linux Servers - SSH"
+          become_enabled: true
+        - name: "Install Debian Server"
+          playbook: "playbooks/os_installation/install_debian.yml"
+          inventory: "Linux Servers"
+          cred_name: "Linux Servers - SSH"
+          become_enabled: true
+        - name: "Install CentOS Server"
+          playbook: "playbooks/os_installation/install_centos.yml"
+          inventory: "Linux Servers"
+          cred_name: "Linux Servers - SSH"
+          become_enabled: true
+        - name: "Install Alma Linux Server"
+          playbook: "playbooks/os_installation/install_alma_linux.yml"
+          inventory: "Linux Servers"
+          cred_name: "Linux Servers - SSH"
+          become_enabled: true
+        - name: "Configure Windows Server"
+          playbook: "playbooks/os_installation/install_windows.yml"
+          inventory: "Windows Servers"
+          cred_name: "Windows Servers - WinRM"
+          become_enabled: true
+        
+        # Hardening Playbooks
+        - name: "Harden Ubuntu Server"
+          playbook: "playbooks/hardening_ubuntu/main.yml"
+          inventory: "Linux Servers"
+          cred_name: "Linux Servers - SSH"
+          become_enabled: true
+        - name: "Enhanced Ubuntu Hardening"
+          playbook: "playbooks/hardening_ubuntu/enhanced_hardening.yml"
+          inventory: "Linux Servers"
+          cred_name: "Linux Servers - SSH"
+          become_enabled: true
+        
+        # Disk Management Playbooks
+        - name: "Expand LVM Disk Ubuntu"
+          playbook: "playbooks/disk_management/expand_lvm_ubuntu.yml"
+          inventory: "Linux Servers"
+          cred_name: "Linux Servers - SSH"
+          become_enabled: true
+        
+        # Maintenance Playbooks
+        - name: "System Maintenance"
+          playbook: "playbooks/maintenance/system_maintenance.yml"
+          inventory: "Linux Servers"
+          cred_name: "Linux Servers - SSH"
+          become_enabled: true
+        
+        # Network Device Playbooks
+        - name: "MikroTik - Get System Info"
+          playbook: "playbooks/mikrotik/get_system_info.yml"
+          inventory: "MikroTik Routers"
+          cred_name: "MikroTik Routers - Credentials"
+          become_enabled: false

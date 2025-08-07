@@ -1,0 +1,19 @@
+---
+- name: Check Status of Critical Services
+  hosts: all
+  become: true
+  vars:
+    services_to_check:
+      - sshd
+      - nginx
+      - postgresql
+      - docker
+  tasks:
+    - name: Check if services are active and enabled
+      ansible.builtin.service_facts:
+
+    - name: Report status of each service
+      ansible.builtin.debug:
+        msg: "Service {{ item }} status is {{ ansible_facts.services[item ~ '.service'].state | default('not installed') }}"
+      loop: "{{ services_to_check }}"
+      ignore_errors: true

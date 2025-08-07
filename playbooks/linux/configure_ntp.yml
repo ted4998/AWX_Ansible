@@ -1,0 +1,30 @@
+---
+- name: Configure NTP for Time Synchronization
+  hosts: all
+  become: true
+  tasks:
+    - name: Install chrony (RedHat/CentOS)
+      ansible.builtin.yum:
+        name: chrony
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Install chrony (Debian/Ubuntu)
+      ansible.builtin.apt:
+        name: chrony
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Ensure chrony service is started and enabled
+      ansible.builtin.service:
+        name: chronyd
+        state: started
+        enabled: yes
+      when: ansible_os_family == "RedHat"
+      
+    - name: Ensure chrony service is started and enabled on Debian
+      ansible.builtin.service:
+        name: chrony
+        state: started
+        enabled: yes
+      when: ansible_os_family == "Debian"

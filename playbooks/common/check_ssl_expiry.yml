@@ -1,0 +1,21 @@
+---
+- name: Check SSL Certificate Expiry
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    sites_to_check:
+      - example.com
+      - google.com
+  tasks:
+    - name: Check SSL certificate for each site
+      community.crypto.x509_certificate_info:
+        host: "{{ item }}"
+        port: 443
+      loop: "{{ sites_to_check }}"
+      register: cert_info
+
+    - name: Print expiry information
+      ansible.builtin.debug:
+        msg: "The certificate for {{ item.item }} will expire on {{ item.not_after }} ({{ item.days_remaining }} days remaining)."
+      loop: "{{ cert_info.results }}"

@@ -1,0 +1,182 @@
+---
+- name: Install CentOS Server
+  hosts: all
+  become: true
+  vars:
+    centos_version: "9"
+    target_disk: "/dev/sda"
+    hostname: "{{ inventory_hostname }}"
+    timezone: "UTC"
+    locale: "en_US.UTF-8"
+    keyboard_layout: "us"
+    user_name: "admin"
+    user_password: "{{ vault_admin_password | default('ChangeMe123!') }}"
+    root_password: "{{ vault_root_password | default('ChangeMe123!') }}"
+    packages:
+      - openssh-server
+      - curl
+      - wget
+      - vim
+      - htop
+      - net-tools
+      - firewalld
+      - fail2ban
+      - python3
+      - python3-pip
+      - sudo
+      - ca-certificates
+      - gnupg2
+      - redhat-lsb-core
+      - epel-release
+      - yum-utils
+      - dnf-automatic
+
+  pre_tasks:
+    - name: Check if running on CentOS
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == "RedHat"
+          - ansible_distribution == "CentOS"
+        msg: "This playbook is intended for CentOS systems only"
+
+  tasks:
+    - name: Update package cache
+      ansible.builtin.dnf:
+        update_cache: yes
+
+    - name: Install EPEL repository
+      ansible.builtin.dnf:
+        name: epel-release
+        state: present
+
+    - name: Install essential packages
+      ansible.builtin.dnf:
+        name: "{{ packages }}"
+        state: present
+
+    - name: Configure timezone
+      ansible.builtin.timezone:
+        name: "{{ timezone }}"
+
+    - name: Configure locale
+      ansible.builtin.lineinfile:
+        path: /etc/environment
+        line: "LANG={{ locale }}"
+        state: present
+
+    - name: Configure hostname
+      ansible.builtin.hostname:
+        name: "{{ hostname }}"
+
+    - name: Update /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "127.0.1.1 {{ hostname }}"
+        state: present
+
+    - name: Create admin user
+      ansible.builtin.user:
+        name: "{{ user_name }}"
+        password: "{{ user_password | password_hash('sha512') }}"
+        shell: /bin/bash
+        groups: wheel
+        append: yes
+        createhome: yes
+
+    - name: Configure sudo for admin user
+      ansible.builtin.lineinfile:
+        path: /etc/sudoers.d/{{ user_name }}
+        line: "{{ user_name }} ALL=(ALL) NOPASSWD:ALL"
+        state: present
+        mode: '0440'
+
+    - name: Configure SSH for key-based authentication
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+        state: present
+
+    - name: Configure SSH to allow root login
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PermitRootLogin'
+        line: 'PermitRootLogin no'
+        state: present
+
+    - name: Restart SSH service
+      ansible.builtin.service:
+        name: sshd
+        state: restarted
+
+    - name: Configure firewalld
+      ansible.builtin.service:
+        name: firewalld
+        state: started
+        enabled: yes
+
+    - name: Configure firewalld to allow SSH
+      ansible.builtin.firewalld:
+        port: 22/tcp
+        permanent: yes
+        state: enabled
+
+    - name: Configure automatic security updates
+      ansible.builtin.copy:
+        dest: /etc/dnf/automatic.conf
+        content: |
+          [commands]
+          upgrade_type = security
+          random_sleep = 0
+          network_online_timeout = 60
+          download_updates = yes
+          apply_updates = yes
+          reboot = when-required
+          reboot_command = "shutdown -r +5 'Rebooting system to apply security updates'"
+
+    - name: Enable dnf-automatic service
+      ansible.builtin.service:
+        name: dnf-automatic.timer
+        state: started
+        enabled: yes
+
+    - name: Configure SELinux
+      ansible.builtin.selinux:
+        state: enforcing
+        policy: targeted
+
+    - name: Configure systemd journal
+      ansible.builtin.lineinfile:
+        path: /etc/systemd/journald.conf
+        regexp: '^#?SystemMaxUse='
+        line: 'SystemMaxUse=1G'
+        state: present
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: yes
+
+  post_tasks:
+    - name: Display installation summary
+      ansible.builtin.debug:
+        msg: |
+          CentOS {{ centos_version }} installation completed successfully!
+          
+          System Information:
+          - Hostname: {{ hostname }}
+          - Timezone: {{ timezone }}
+          - Locale: {{ locale }}
+          - Admin User: {{ user_name }}
+          
+          Security Features Enabled:
+          - Firewalld
+          - Fail2ban
+          - Automatic security updates
+          - SSH key-based authentication only
+          - Root login disabled
+          - SELinux enforcing
+          
+          Next Steps:
+          1. Configure SSH keys for admin user
+          2. Run hardening playbook
+          3. Configure additional services as needed 

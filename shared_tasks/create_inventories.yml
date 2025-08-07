@@ -1,0 +1,21 @@
+---
+- name: "Create Inventory: {{ item.name }}"
+  awx.awx.inventory:
+    name: "{{ item.name }}"
+    organization: "Default"
+    controller_host: "{{ controller_host }}"
+    controller_username: "{{ controller_username }}"
+    controller_password: "{{ controller_password }}"
+    validate_certs: "{{ controller_validate_certs }}"
+  loop: "{{ inventories }}"
+  register: created_inventories
+
+- name: Add a sample host to each inventory
+  awx.awx.host:
+    name: "sample-{{ item.item.name | lower | replace(' ', '-') }}.example.com"
+    inventory: "{{ item.item.name }}"
+    controller_host: "{{ controller_host }}"
+    controller_username: "{{ controller_username }}"
+    controller_password: "{{ controller_password }}"
+    validate_certs: "{{ controller_validate_certs }}"
+  loop: "{{ created_inventories.results }}"

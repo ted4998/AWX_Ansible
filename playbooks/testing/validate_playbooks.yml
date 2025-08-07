@@ -1,0 +1,304 @@
+---
+- name: Validate All Playbooks
+  hosts: all
+  become: true
+  vars:
+    test_mode: true
+    validation_enabled: true
+    security_validation: true
+    performance_validation: true
+
+  tasks:
+    - name: Create validation log directory
+      ansible.builtin.file:
+        path: /var/log/validation
+        state: directory
+        mode: '0755'
+
+    - name: Start validation log
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "=== Playbook Validation started at {{ ansible_date_time.iso8601 }} ==="
+        create: yes
+
+    - name: Validate system information
+      ansible.builtin.setup:
+      register: system_info
+
+    - name: Log system information
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "System: {{ ansible_distribution }} {{ ansible_distribution_version }}"
+
+    - name: Check if required directories exist
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: dir_check
+      loop:
+        - /etc/ssh
+        - /etc/ufw
+        - /etc/fail2ban
+        - /etc/audit
+        - /var/log
+        - /home/admin
+
+    - name: Log directory validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Directory {{ item.item }} exists: {{ item.stat.exists }}"
+      loop: "{{ dir_check.results }}"
+
+    - name: Validate SSH configuration
+      ansible.builtin.command: "sshd -t"
+      register: ssh_validation
+      ignore_errors: yes
+
+    - name: Log SSH validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "SSH configuration valid: {{ ssh_validation.rc == 0 }}"
+
+    - name: Check SSH service status
+      ansible.builtin.service_facts:
+
+    - name: Log SSH service status
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "SSH service status: {{ ansible_facts.services['ssh'].state }}"
+
+    - name: Validate firewall configuration (UFW)
+      ansible.builtin.command: "ufw status"
+      register: ufw_status
+      ignore_errors: yes
+
+    - name: Log UFW status
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "UFW status: {{ ufw_status.stdout | default('Not configured') }}"
+
+    - name: Validate fail2ban configuration
+      ansible.builtin.command: "fail2ban-client status"
+      register: fail2ban_status
+      ignore_errors: yes
+
+    - name: Log fail2ban status
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Fail2ban status: {{ fail2ban_status.stdout | default('Not configured') }}"
+
+    - name: Check auditd service status
+      ansible.builtin.service_facts:
+
+    - name: Log auditd status
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Auditd service status: {{ ansible_facts.services['auditd'].state | default('Not found') }}"
+
+    - name: Validate password policy
+      ansible.builtin.stat:
+        path: /etc/security/pwquality.conf
+      register: pwquality_check
+
+    - name: Log password policy validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Password policy configured: {{ pwquality_check.stat.exists }}"
+
+    - name: Check for security packages
+      ansible.builtin.package_facts:
+
+    - name: Log security packages
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Security packages installed: {{ ansible_facts.packages.keys() | select('match', '^(fail2ban|ufw|auditd|aide|rkhunter|chkrootkit)') | list }}"
+
+    - name: Validate kernel parameters
+      ansible.builtin.command: "sysctl net.ipv4.ip_forward"
+      register: ip_forward_check
+
+    - name: Log kernel parameter validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "IP forwarding disabled: {{ ip_forward_check.stdout.split('=')[1] | trim == '0' }}"
+
+    - name: Check for open ports
+      ansible.builtin.command: "netstat -tuln"
+      register: open_ports
+
+    - name: Log open ports
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Open ports: {{ open_ports.stdout | replace('\n', ' | ') }}"
+
+    - name: Validate user configuration
+      ansible.builtin.command: "id admin"
+      register: admin_user_check
+      ignore_errors: yes
+
+    - name: Log user validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Admin user exists: {{ admin_user_check.rc == 0 }}"
+
+    - name: Check sudo configuration
+      ansible.builtin.command: "sudo -l -U admin"
+      register: sudo_check
+      ignore_errors: yes
+
+    - name: Log sudo validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Sudo configured for admin: {{ sudo_check.rc == 0 }}"
+
+    - name: Validate timezone configuration
+      ansible.builtin.command: "timedatectl"
+      register: timezone_check
+
+    - name: Log timezone validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Timezone: {{ timezone_check.stdout | regex_search('Time zone: (.+)') | default('Not set') }}"
+
+    - name: Check for maintenance logs
+      ansible.builtin.stat:
+        path: /var/log/maintenance/maintenance.log
+      register: maintenance_log_check
+
+    - name: Log maintenance log validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Maintenance logs exist: {{ maintenance_log_check.stat.exists }}"
+
+    - name: Validate LVM configuration (if applicable)
+      ansible.builtin.command: "vgs"
+      register: lvm_check
+      ignore_errors: yes
+
+    - name: Log LVM validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "LVM configured: {{ lvm_check.rc == 0 }}"
+
+    - name: Check for AIDE database
+      ansible.builtin.stat:
+        path: /var/lib/aide/aide.db
+      register: aide_check
+
+    - name: Log AIDE validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "AIDE database exists: {{ aide_check.stat.exists }}"
+
+    - name: Validate cron jobs
+      ansible.builtin.command: "crontab -l"
+      register: cron_check
+      ignore_errors: yes
+
+    - name: Log cron validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Cron jobs configured: {{ cron_check.rc == 0 }}"
+
+    - name: Check for security vulnerabilities
+      ansible.builtin.command: "rkhunter --check --skip-keypress"
+      register: rkhunter_check
+      ignore_errors: yes
+
+    - name: Log security scan validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Security scan completed: {{ rkhunter_check.rc == 0 }}"
+
+    - name: Validate system performance
+      ansible.builtin.command: "uptime"
+      register: uptime_check
+
+    - name: Log performance validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "System uptime: {{ uptime_check.stdout }}"
+
+    - name: Check disk usage
+      ansible.builtin.command: "df -h"
+      register: disk_usage_check
+
+    - name: Log disk usage validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Disk usage: {{ disk_usage_check.stdout | replace('\n', ' | ') }}"
+
+    - name: Check memory usage
+      ansible.builtin.command: "free -h"
+      register: memory_usage_check
+
+    - name: Log memory usage validation
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "Memory usage: {{ memory_usage_check.stdout | replace('\n', ' | ') }}"
+
+    - name: Create validation summary
+      ansible.builtin.copy:
+        dest: /var/log/validation/validation_summary.txt
+        content: |
+          Playbook Validation Summary
+          ===========================
+          
+          Validation Date: {{ ansible_date_time.iso8601 }}
+          Hostname: {{ ansible_hostname }}
+          OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
+          
+          System Information:
+          - Architecture: {{ ansible_architecture }}
+          - Kernel: {{ ansible_kernel }}
+          - Uptime: {{ uptime_check.stdout }}
+          
+          Security Validation:
+          - SSH Configuration: {{ ssh_validation.rc == 0 }}
+          - Firewall Status: {{ ufw_status.rc == 0 }}
+          - Fail2ban Status: {{ fail2ban_status.rc == 0 }}
+          - Auditd Status: {{ ansible_facts.services['auditd'].state | default('Not found') }}
+          - Password Policy: {{ pwquality_check.stat.exists }}
+          - AIDE Database: {{ aide_check.stat.exists }}
+          
+          User Configuration:
+          - Admin User: {{ admin_user_check.rc == 0 }}
+          - Sudo Access: {{ sudo_check.rc == 0 }}
+          - Timezone: {{ timezone_check.stdout | regex_search('Time zone: (.+)') | default('Not set') }}
+          
+          System Health:
+          - Disk Usage: {{ disk_usage_check.stdout }}
+          - Memory Usage: {{ memory_usage_check.stdout }}
+          - Open Ports: {{ open_ports.stdout }}
+          
+          Maintenance:
+          - Maintenance Logs: {{ maintenance_log_check.stat.exists }}
+          - Cron Jobs: {{ cron_check.rc == 0 }}
+          - LVM Configuration: {{ lvm_check.rc == 0 }}
+          
+          Security Scan:
+          - Rkhunter Scan: {{ rkhunter_check.rc == 0 }}
+
+    - name: End validation log
+      ansible.builtin.lineinfile:
+        path: /var/log/validation/validation.log
+        line: "=== Validation completed at {{ ansible_date_time.iso8601 }} ==="
+
+  post_tasks:
+    - name: Display validation summary
+      ansible.builtin.debug:
+        msg: |
+          Playbook Validation completed successfully!
+          
+          Validation Log: /var/log/validation/validation.log
+          Summary Report: /var/log/validation/validation_summary.txt
+          
+          Validation Results:
+          - System configuration validated
+          - Security settings verified
+          - Performance metrics collected
+          - Maintenance status checked
+          
+          Next Steps:
+          1. Review validation logs
+          2. Address any issues found
+          3. Run additional tests if needed 

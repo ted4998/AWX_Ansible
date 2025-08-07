@@ -1,0 +1,42 @@
+---
+# Login banner tasks for Ubuntu
+
+- name: Configure a login banner
+  ansible.builtin.copy:
+    dest: /etc/issue.net
+    content: |
+      *******************************************************************
+      *                                                                 *
+      * This system is for the use of authorized users only.            *
+      * Individuals using this computer system without authority, or in *
+      * excess of their authority, are subject to having all of their   *
+      * activities on this system monitored and recorded by system      *
+      * personnel.                                                      *
+      *                                                                 *
+      *******************************************************************
+    mode: '0644'
+
+- name: Point sshd to the new issue file
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^#?Banner"
+    line: "Banner /etc/issue.net"
+
+- name: Configure motd banner
+  ansible.builtin.copy:
+    dest: /etc/motd
+    content: |
+      *******************************************************************
+      *                                                                 *
+      * Welcome to {{ ansible_hostname }}                                *
+      *                                                                 *
+      * This system is monitored and managed by the IT department.      *
+      * Unauthorized access is prohibited.                              *
+      *                                                                 *
+      *******************************************************************
+    mode: '0644'
+
+- name: Restart SSH service
+  ansible.builtin.service:
+    name: ssh
+    state: restarted

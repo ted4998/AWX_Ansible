@@ -1,0 +1,18 @@
+---
+- name: Test Connectivity to Other Hosts
+  hosts: all
+  vars:
+    hosts_to_ping:
+      - 8.8.8.8
+      - 1.1.1.1
+  tasks:
+    - name: Ping each target host
+      ansible.builtin.command: "ping -c 3 {{ item }}"
+      loop: "{{ hosts_to_ping }}"
+      register: ping_result
+      ignore_errors: true
+
+    - name: Print ping results
+      ansible.builtin.debug:
+        msg: "Ping to {{ item.item }}: {{ 'Success' if item.rc == 0 else 'Failed' }}"
+      loop: "{{ ping_result.results }}"

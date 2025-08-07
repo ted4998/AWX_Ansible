@@ -1,0 +1,15 @@
+---
+- name: "Create Job Template: {{ item.name }}"
+  awx.awx.job_template:
+    name: "{{ item.name }}"
+    playbook: "{{ item.playbook }}"
+    project: "{{ project.name }}"
+    inventory: "{{ item.inventory }}"
+    credentials:
+      - "{{ item.credentials }}"
+    become_enabled: "{{ item.become_enabled | default(false) }}"
+    controller_host: "{{ controller_host }}"
+    controller_username: "{{ controller_username }}"
+    controller_password: "{{ controller_password }}"
+    validate_certs: "{{ controller_validate_certs }}"
+  loop: "{{ templates }}"

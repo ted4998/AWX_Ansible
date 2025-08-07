@@ -1,0 +1,17 @@
+---
+- name: Get System Info from MikroTik Devices
+  hosts: all
+  gather_facts: false
+  connection: ansible.netcommon.network_cli
+  vars:
+    ansible_network_os: community.routeros.routeros
+  tasks:
+    - name: Run command to get system resources
+      community.routeros.command:
+        commands:
+          - /system resource print
+      register: system_resource_print
+
+    - name: Print the output
+      ansible.builtin.debug:
+        var: system_resource_print.stdout_lines

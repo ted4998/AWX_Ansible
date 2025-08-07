@@ -1,0 +1,70 @@
+---
+# Filesystem security tasks for Ubuntu
+
+- name: Ensure /tmp is mounted with noexec, nosuid, nodev
+  ansible.builtin.mount:
+    path: /tmp
+    fstype: tmpfs
+    opts: defaults,noexec,nosuid,nodev
+    state: mounted
+
+- name: Ensure /var/tmp is mounted with noexec, nosuid, nodev
+  ansible.builtin.mount:
+    path: /var/tmp
+    fstype: tmpfs
+    opts: defaults,noexec,nosuid,nodev
+    state: mounted
+
+- name: Set restrictive permissions on /etc/passwd
+  ansible.builtin.file:
+    path: /etc/passwd
+    mode: '0644'
+    owner: root
+    group: root
+
+- name: Set restrictive permissions on /etc/shadow
+  ansible.builtin.file:
+    path: /etc/shadow
+    mode: '0640'
+    owner: root
+    group: shadow
+
+- name: Set restrictive permissions on /etc/group
+  ansible.builtin.file:
+    path: /etc/group
+    mode: '0644'
+    owner: root
+    group: root
+
+- name: Set restrictive permissions on /etc/gshadow
+  ansible.builtin.file:
+    path: /etc/gshadow
+    mode: '0640'
+    owner: root
+    group: shadow
+
+- name: Set restrictive permissions on /etc/sudoers
+  ansible.builtin.file:
+    path: /etc/sudoers
+    mode: '0440'
+    owner: root
+    group: root
+
+- name: Set restrictive permissions on /etc/ssh/sshd_config
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config
+    mode: '0600'
+    owner: root
+    group: root
+
+- name: Disable core dumps
+  ansible.builtin.lineinfile:
+    path: /etc/security/limits.conf
+    line: "* soft core 0"
+    state: present
+
+- name: Disable core dumps for all users
+  ansible.builtin.lineinfile:
+    path: /etc/security/limits.conf
+    line: "* hard core 0"
+    state: present

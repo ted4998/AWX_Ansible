@@ -1,0 +1,121 @@
+all:
+  children:
+    linux_servers:
+      hosts:
+        ubuntu-server-01:
+          ansible_host: 192.168.1.10
+          ansible_user: admin
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+          ansible_become: yes
+          ansible_become_method: sudo
+          os_type: ubuntu
+          os_version: "22.04"
+        debian-server-01:
+          ansible_host: 192.168.1.11
+          ansible_user: admin
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+          ansible_become: yes
+          ansible_become_method: sudo
+          os_type: debian
+          os_version: "12"
+        centos-server-01:
+          ansible_host: 192.168.1.12
+          ansible_user: admin
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+          ansible_become: yes
+          ansible_become_method: sudo
+          os_type: centos
+          os_version: "9"
+        alma-server-01:
+          ansible_host: 192.168.1.13
+          ansible_user: admin
+          ansible_ssh_private_key_file: ~/.ssh/id_rsa
+          ansible_become: yes
+          ansible_become_method: sudo
+          os_type: alma
+          os_version: "9"
+      vars:
+        timezone: "Asia/Tehran"
+        locale: "en_US.UTF-8"
+        admin_user: "admin"
+        vault_admin_password: "ChangeMe123!"
+        vault_root_password: "ChangeMe123!"
+
+    windows_servers:
+      hosts:
+        windows-server-01:
+          ansible_host: 192.168.1.20
+          ansible_user: Administrator
+          ansible_password: "ChangeMe123!"
+          ansible_connection: winrm
+          ansible_winrm_server_cert_validation: ignore
+          ansible_winrm_transport: basic
+          os_type: windows
+          os_version: "2022"
+      vars:
+        timezone: "UTC"
+        admin_user: "Administrator"
+        vault_admin_password: "ChangeMe123!"
+
+    mikrotik_routers:
+      hosts:
+        mikrotik-router-01:
+          ansible_host: 192.168.1.1
+          ansible_user: admin
+          ansible_password: "ChangeMe123!"
+          ansible_network_os: routeros
+          ansible_connection: network_cli
+          ansible_become: yes
+          ansible_become_method: enable
+          ansible_become_password: "ChangeMe123!"
+      vars:
+        router_admin_user: "admin"
+        mikrotik_router_password: "ChangeMe123!"
+
+  vars:
+    # Global variables
+    ansible_python_interpreter: /usr/bin/python3
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no'
+    
+    # Security variables
+    security_level: "high"
+    audit_enabled: true
+    
+    # Maintenance variables
+    maintenance_enabled: true
+    backup_enabled: true
+    backup_path: "/backup"
+    
+    # Network variables
+    dns_servers:
+      - "8.8.8.8"
+      - "8.8.4.4"
+    
+    ntp_servers:
+      - "pool.ntp.org"
+      - "time.google.com"
+    
+    # Firewall rules
+    allowed_ports:
+      - 22   # SSH
+      - 80   # HTTP
+      - 443  # HTTPS
+      - 9090 # Cockpit (Alma Linux)
+    
+    # Package lists
+    common_packages:
+      - curl
+      - wget
+      - vim
+      - htop
+      - net-tools
+      - python3
+      - python3-pip
+    
+    security_packages:
+      - fail2ban
+      - ufw
+      - auditd
+      - aide
+      - rkhunter
+      - chkrootkit 

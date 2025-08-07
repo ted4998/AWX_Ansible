@@ -1,0 +1,28 @@
+---
+# Firewall configuration tasks for Ubuntu
+
+- name: Configure UFW firewall
+  ansible.builtin.ufw:
+    state: enabled
+    policy: deny
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "22"   # SSH
+    - "80"   # HTTP
+    - "443"  # HTTPS
+
+- name: Block dangerous ports
+  ansible.builtin.ufw:
+    rule: deny
+    port: "{{ item }}"
+    proto: tcp
+  loop:
+    - "21"   # FTP
+    - "23"   # Telnet
+    - "25"   # SMTP
+    - "110"  # POP3
+    - "143"  # IMAP
+    - "993"  # IMAPS
+    - "995"  # POP3S

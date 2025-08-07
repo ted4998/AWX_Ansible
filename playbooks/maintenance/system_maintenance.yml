@@ -1,0 +1,319 @@
+---
+- name: Comprehensive System Maintenance
+  hosts: all
+  become: true
+  vars:
+    maintenance_mode: "full"
+    backup_enabled: true
+    backup_path: "/backup"
+    cleanup_old_kernels: true
+    cleanup_old_logs: true
+    cleanup_temp_files: true
+    update_packages: true
+    security_scan: true
+    performance_check: true
+    disk_cleanup: true
+    log_rotation: true
+
+  tasks:
+    - name: Create maintenance log directory
+      ansible.builtin.file:
+        path: /var/log/maintenance
+        state: directory
+        mode: '0755'
+
+    - name: Start maintenance log
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "=== Maintenance started at {{ ansible_date_time.iso8601 }} ==="
+        create: yes
+
+    - name: Check system uptime
+      ansible.builtin.command: "uptime"
+      register: uptime_info
+
+    - name: Log system uptime
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "System uptime: {{ uptime_info.stdout }}"
+
+    - name: Check disk usage
+      ansible.builtin.command: "df -h"
+      register: disk_usage
+
+    - name: Log disk usage
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Disk usage: {{ disk_usage.stdout | replace('\n', ' | ') }}"
+
+    - name: Check memory usage
+      ansible.builtin.command: "free -h"
+      register: memory_usage
+
+    - name: Log memory usage
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Memory usage: {{ memory_usage.stdout | replace('\n', ' | ') }}"
+
+    - name: Update package cache
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      when: 
+        - ansible_os_family == "Debian"
+        - update_packages
+
+    - name: Update packages (Debian/Ubuntu)
+      ansible.builtin.apt:
+        upgrade: yes
+        autoremove: yes
+        autoclean: yes
+      when: 
+        - ansible_os_family == "Debian"
+        - update_packages
+
+    - name: Update packages (RedHat/CentOS)
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest
+        autoremove: yes
+      when: 
+        - ansible_os_family == "RedHat"
+        - update_packages
+
+    - name: Clean old kernels (Debian/Ubuntu)
+      ansible.builtin.apt:
+        autoremove: yes
+        purge: yes
+      when: 
+        - ansible_os_family == "Debian"
+        - cleanup_old_kernels
+
+    - name: Clean old kernels (RedHat/CentOS)
+      ansible.builtin.command: "package-cleanup --oldkernels --count=2"
+      when: 
+        - ansible_os_family == "RedHat"
+        - cleanup_old_kernels
+
+    - name: Clean temporary files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/*
+        - /var/tmp/*
+        - /var/cache/*
+      when: cleanup_temp_files
+
+    - name: Clean old log files
+      ansible.builtin.command: "find /var/log -name '*.log.*' -mtime +30 -delete"
+      when: cleanup_old_logs
+
+    - name: Clean old compressed logs
+      ansible.builtin.command: "find /var/log -name '*.gz' -mtime +30 -delete"
+      when: cleanup_old_logs
+
+    - name: Rotate log files
+      ansible.builtin.command: "logrotate -f /etc/logrotate.conf"
+      when: log_rotation
+
+    - name: Check for failed services
+      ansible.builtin.command: "systemctl --failed"
+      register: failed_services
+
+    - name: Log failed services
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Failed services: {{ failed_services.stdout | replace('\n', ' | ') }}"
+
+    - name: Check for high CPU usage processes
+      ansible.builtin.command: "ps aux --sort=-%cpu | head -10"
+      register: high_cpu_processes
+
+    - name: Log high CPU processes
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "High CPU processes: {{ high_cpu_processes.stdout | replace('\n', ' | ') }}"
+
+    - name: Check for high memory usage processes
+      ansible.builtin.command: "ps aux --sort=-%mem | head -10"
+      register: high_mem_processes
+
+    - name: Log high memory processes
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "High memory processes: {{ high_mem_processes.stdout | replace('\n', ' | ') }}"
+
+    - name: Check disk space for large files
+      ansible.builtin.command: "find / -type f -size +100M -exec ls -lh {} \\; 2>/dev/null | head -10"
+      register: large_files
+
+    - name: Log large files
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Large files: {{ large_files.stdout | replace('\n', ' | ') }}"
+
+    - name: Check for open ports
+      ansible.builtin.command: "netstat -tuln"
+      register: open_ports
+
+    - name: Log open ports
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Open ports: {{ open_ports.stdout | replace('\n', ' | ') }}"
+
+    - name: Check for failed login attempts
+      ansible.builtin.command: "grep 'Failed password' /var/log/auth.log | tail -10"
+      register: failed_logins
+      ignore_errors: yes
+
+    - name: Log failed login attempts
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Failed logins: {{ failed_logins.stdout | replace('\n', ' | ') }}"
+      when: failed_logins.rc == 0
+
+    - name: Check for suspicious activities
+      ansible.builtin.command: "grep -i 'error\\|warning\\|critical' /var/log/syslog | tail -10"
+      register: suspicious_activities
+      ignore_errors: yes
+
+    - name: Log suspicious activities
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Suspicious activities: {{ suspicious_activities.stdout | replace('\n', ' | ') }}"
+      when: suspicious_activities.rc == 0
+
+    - name: Check SSL certificate expiration
+      ansible.builtin.command: "find /etc/ssl/certs -name '*.crt' -exec openssl x509 -noout -dates {} \\;"
+      register: ssl_certs
+      ignore_errors: yes
+
+    - name: Log SSL certificate info
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "SSL certificates: {{ ssl_certs.stdout | replace('\n', ' | ') }}"
+      when: ssl_certs.rc == 0
+
+    - name: Check for available updates
+      ansible.builtin.command: "apt list --upgradable 2>/dev/null | wc -l"
+      register: available_updates
+      when: ansible_os_family == "Debian"
+
+    - name: Log available updates
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Available updates: {{ available_updates.stdout }}"
+      when: ansible_os_family == "Debian"
+
+    - name: Check system load average
+      ansible.builtin.command: "cat /proc/loadavg"
+      register: load_average
+
+    - name: Log system load average
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Load average: {{ load_average.stdout }}"
+
+    - name: Check for zombie processes
+      ansible.builtin.command: "ps aux | grep -w Z"
+      register: zombie_processes
+
+    - name: Log zombie processes
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Zombie processes: {{ zombie_processes.stdout | replace('\n', ' | ') }}"
+
+    - name: Check for orphaned processes
+      ansible.builtin.command: "ps -ef | grep -v grep | grep -E '^[[:space:]]*[0-9]+[[:space:]]+1[[:space:]]'"
+      register: orphaned_processes
+
+    - name: Log orphaned processes
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Orphaned processes: {{ orphaned_processes.stdout | replace('\n', ' | ') }}"
+
+    - name: Check for disk errors
+      ansible.builtin.command: "dmesg | grep -i error | tail -5"
+      register: disk_errors
+      ignore_errors: yes
+
+    - name: Log disk errors
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Disk errors: {{ disk_errors.stdout | replace('\n', ' | ') }}"
+      when: disk_errors.rc == 0
+
+    - name: Check for network errors
+      ansible.builtin.command: "dmesg | grep -i network | tail -5"
+      register: network_errors
+      ignore_errors: yes
+
+    - name: Log network errors
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "Network errors: {{ network_errors.stdout | replace('\n', ' | ') }}"
+      when: network_errors.rc == 0
+
+    - name: Create maintenance summary
+      ansible.builtin.copy:
+        dest: /var/log/maintenance/maintenance_summary.txt
+        content: |
+          System Maintenance Summary
+          =========================
+          
+          Maintenance Date: {{ ansible_date_time.iso8601 }}
+          Hostname: {{ ansible_hostname }}
+          OS: {{ ansible_distribution }} {{ ansible_distribution_version }}
+          
+          System Status:
+          - Uptime: {{ uptime_info.stdout }}
+          - Load Average: {{ load_average.stdout }}
+          - Available Updates: {{ available_updates.stdout | default('N/A') }}
+          
+          Resource Usage:
+          - Disk Usage: {{ disk_usage.stdout }}
+          - Memory Usage: {{ memory_usage.stdout }}
+          
+          Security Status:
+          - Failed Services: {{ failed_services.stdout }}
+          - Failed Logins: {{ failed_logins.stdout | default('None') }}
+          - Open Ports: {{ open_ports.stdout }}
+          
+          Performance Issues:
+          - High CPU Processes: {{ high_cpu_processes.stdout }}
+          - High Memory Processes: {{ high_mem_processes.stdout }}
+          - Large Files: {{ large_files.stdout }}
+          
+          Maintenance Actions Completed:
+          - Package updates: {{ update_packages }}
+          - Kernel cleanup: {{ cleanup_old_kernels }}
+          - Log cleanup: {{ cleanup_old_logs }}
+          - Temp file cleanup: {{ cleanup_temp_files }}
+          - Log rotation: {{ log_rotation }}
+
+    - name: End maintenance log
+      ansible.builtin.lineinfile:
+        path: /var/log/maintenance/maintenance.log
+        line: "=== Maintenance completed at {{ ansible_date_time.iso8601 }} ==="
+
+  post_tasks:
+    - name: Display maintenance summary
+      ansible.builtin.debug:
+        msg: |
+          System Maintenance completed successfully!
+          
+          Maintenance Log: /var/log/maintenance/maintenance.log
+          Summary Report: /var/log/maintenance/maintenance_summary.txt
+          
+          Actions Performed:
+          - System health check
+          - Package updates
+          - Cleanup operations
+          - Security monitoring
+          - Performance analysis
+          
+          Next Steps:
+          1. Review maintenance logs
+          2. Address any issues found
+          3. Schedule next maintenance 

@@ -1,0 +1,161 @@
+---
+- name: Install Ubuntu Server
+  hosts: all
+  become: true
+  vars:
+    ubuntu_version: "22.04"
+    ubuntu_codename: "jammy"
+    target_disk: "/dev/sda"
+    hostname: "{{ inventory_hostname }}"
+    timezone: "UTC"
+    locale: "en_US.UTF-8"
+    keyboard_layout: "us"
+    user_name: "admin"
+    user_password: "{{ vault_admin_password | default('ChangeMe123!') }}"
+    root_password: "{{ vault_root_password | default('ChangeMe123!') }}"
+    packages:
+      - openssh-server
+      - curl
+      - wget
+      - vim
+      - htop
+      - net-tools
+      - ufw
+      - fail2ban
+      - unattended-upgrades
+      - python3
+      - python3-pip
+
+  pre_tasks:
+    - name: Check if running on Ubuntu
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == "Debian"
+          - ansible_distribution == "Ubuntu"
+        msg: "This playbook is intended for Ubuntu systems only"
+
+  tasks:
+    - name: Update package cache
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install essential packages
+      ansible.builtin.apt:
+        name: "{{ packages }}"
+        state: present
+
+    - name: Configure timezone
+      ansible.builtin.timezone:
+        name: "{{ timezone }}"
+
+    - name: Configure locale
+      ansible.builtin.locale_gen:
+        name: "{{ locale }}"
+        state: present
+
+    - name: Set system locale
+      ansible.builtin.lineinfile:
+        path: /etc/default/locale
+        line: "LANG={{ locale }}"
+        state: present
+
+    - name: Configure hostname
+      ansible.builtin.hostname:
+        name: "{{ hostname }}"
+
+    - name: Update /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "127.0.1.1 {{ hostname }}"
+        state: present
+
+    - name: Create admin user
+      ansible.builtin.user:
+        name: "{{ user_name }}"
+        password: "{{ user_password | password_hash('sha512') }}"
+        shell: /bin/bash
+        groups: sudo
+        append: yes
+        createhome: yes
+
+    - name: Configure sudo for admin user
+      ansible.builtin.lineinfile:
+        path: /etc/sudoers.d/{{ user_name }}
+        line: "{{ user_name }} ALL=(ALL) NOPASSWD:ALL"
+        state: present
+        mode: '0440'
+
+    - name: Configure SSH for key-based authentication
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+        state: present
+
+    - name: Configure SSH to allow root login
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PermitRootLogin'
+        line: 'PermitRootLogin no'
+        state: present
+
+    - name: Restart SSH service
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
+
+    - name: Configure UFW firewall
+      ansible.builtin.ufw:
+        state: enabled
+        policy: deny
+        rule: allow
+        port: '22'
+        proto: tcp
+
+    - name: Configure automatic security updates
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/50unattended-upgrades
+        content: |
+          Unattended-Upgrade::Allowed-Origins {
+              "${distro_id}:${distro_codename}-security";
+              "${distro_id}ESMApps:${distro_codename}-apps-security";
+              "${distro_id}ESM:${distro_codename}-infra-security";
+          };
+          Unattended-Upgrade::Package-Blacklist {
+          };
+          Unattended-Upgrade::DevRelease "false";
+          Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+          Unattended-Upgrade::Remove-Unused-Dependencies "true";
+          Unattended-Upgrade::Automatic-Reboot "false";
+          Unattended-Upgrade::Automatic-Reboot-Time "02:00";
+
+    - name: Enable unattended-upgrades service
+      ansible.builtin.service:
+        name: unattended-upgrades
+        state: started
+        enabled: yes
+
+  post_tasks:
+    - name: Display installation summary
+      ansible.builtin.debug:
+        msg: |
+          Ubuntu {{ ubuntu_version }} installation completed successfully!
+          
+          System Information:
+          - Hostname: {{ hostname }}
+          - Timezone: {{ timezone }}
+          - Locale: {{ locale }}
+          - Admin User: {{ user_name }}
+          
+          Security Features Enabled:
+          - UFW Firewall
+          - Fail2ban
+          - Automatic security updates
+          - SSH key-based authentication only
+          - Root login disabled
+          
+          Next Steps:
+          1. Configure SSH keys for admin user
+          2. Run hardening playbook
+          3. Configure additional services as needed 

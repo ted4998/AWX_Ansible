@@ -1,0 +1,157 @@
+---
+- name: Expand LVM Disk Space on Ubuntu
+  hosts: all
+  become: true
+  vars:
+    target_vg: "ubuntu-vg"
+    target_lv: "ubuntu-lv"
+    target_mount: "/"
+    new_disk: "/dev/sdb"
+    filesystem_type: "ext4"
+    backup_enabled: true
+    backup_path: "/tmp/lvm_backup"
+
+  pre_tasks:
+    - name: Check if running on Ubuntu
+      ansible.builtin.assert:
+        that:
+          - ansible_os_family == "Debian"
+          - ansible_distribution == "Ubuntu"
+        msg: "This playbook is intended for Ubuntu systems only"
+
+    - name: Check if target disk exists
+      ansible.builtin.stat:
+        path: "{{ new_disk }}"
+      register: disk_check
+
+    - name: Fail if target disk doesn't exist
+      ansible.builtin.fail:
+        msg: "Target disk {{ new_disk }} does not exist"
+      when: not disk_check.stat.exists
+
+  tasks:
+    - name: Install required packages
+      ansible.builtin.apt:
+        name:
+          - lvm2
+          - parted
+          - fdisk
+        state: present
+        update_cache: yes
+
+    - name: Get current disk information
+      ansible.builtin.command: "df -h {{ target_mount }}"
+      register: current_disk_usage
+
+    - name: Display current disk usage
+      ansible.builtin.debug:
+        msg: "Current disk usage: {{ current_disk_usage.stdout }}"
+
+    - name: Get LVM information
+      ansible.builtin.command: "vgs"
+      register: vg_info
+
+    - name: Display volume group information
+      ansible.builtin.debug:
+        msg: "Volume groups: {{ vg_info.stdout }}"
+
+    - name: Get logical volume information
+      ansible.builtin.command: "lvs"
+      register: lv_info
+
+    - name: Display logical volume information
+      ansible.builtin.debug:
+        msg: "Logical volumes: {{ lv_info.stdout }}"
+
+    - name: Create backup directory
+      ansible.builtin.file:
+        path: "{{ backup_path }}"
+        state: directory
+        mode: '0755'
+      when: backup_enabled
+
+    - name: Backup current LVM configuration
+      ansible.builtin.copy:
+        content: "{{ vg_info.stdout }}\n{{ lv_info.stdout }}"
+        dest: "{{ backup_path }}/lvm_config_backup.txt"
+      when: backup_enabled
+
+    - name: Create partition on new disk
+      ansible.builtin.parted:
+        device: "{{ new_disk }}"
+        number: 1
+        state: present
+        part_end: "100%"
+
+    - name: Set partition type to LVM
+      ansible.builtin.parted:
+        device: "{{ new_disk }}"
+        number: 1
+        label: "gpt"
+        part_type: "primary"
+
+    - name: Create physical volume
+      ansible.builtin.command: "pvcreate {{ new_disk }}1"
+      register: pv_create
+
+    - name: Extend volume group
+      ansible.builtin.command: "vgextend {{ target_vg }} {{ new_disk }}1"
+      register: vg_extend
+
+    - name: Extend logical volume
+      ansible.builtin.command: "lvextend -l +100%FREE {{ target_vg }}/{{ target_lv }}"
+      register: lv_extend
+
+    - name: Expand filesystem
+      ansible.builtin.command: "resize2fs {{ target_vg }}/{{ target_lv }}"
+      register: fs_resize
+
+    - name: Verify disk expansion
+      ansible.builtin.command: "df -h {{ target_mount }}"
+      register: new_disk_usage
+
+    - name: Display new disk usage
+      ansible.builtin.debug:
+        msg: "New disk usage: {{ new_disk_usage.stdout }}"
+
+    - name: Get updated LVM information
+      ansible.builtin.command: "vgs"
+      register: updated_vg_info
+
+    - name: Display updated volume group information
+      ansible.builtin.debug:
+        msg: "Updated volume groups: {{ updated_vg_info.stdout }}"
+
+  post_tasks:
+    - name: Display expansion summary
+      ansible.builtin.debug:
+        msg: |
+          LVM Disk Expansion completed successfully!
+          
+          Expansion Details:
+          - Target VG: {{ target_vg }}
+          - Target LV: {{ target_lv }}
+          - New Disk: {{ new_disk }}
+          - Mount Point: {{ target_mount }}
+          
+          Before Expansion:
+          {{ current_disk_usage.stdout }}
+          
+          After Expansion:
+          {{ new_disk_usage.stdout }}
+          
+          Backup Location: {{ backup_path }}/lvm_config_backup.txt
+          
+          Next Steps:
+          1. Monitor disk usage
+          2. Consider setting up disk monitoring
+          3. Plan for future expansion needs
+
+  handlers:
+    - name: restart services
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: restarted
+      loop:
+        - ssh
+        - systemd-logind 

@@ -1,0 +1,48 @@
+---
+# Service security tasks for Ubuntu
+
+- name: Remove unnecessary packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: absent
+  loop:
+    - telnetd
+    - rsh-server
+    - xinetd
+
+- name: Install AIDE (Advanced Intrusion Detection Environment)
+  ansible.builtin.package:
+    name: aide
+    state: present
+
+- name: Initialize AIDE database
+  ansible.builtin.command: aideinit
+  args:
+    creates: /var/lib/aide/aide.db.new
+  changed_when: true
+
+- name: Install AIDE database
+  ansible.builtin.command: mv /var/lib/aide/aide.db.new /var/lib/aide/aide.db
+  changed_when: true
+  when: ansible_check_mode is not defined
+
+- name: Configure AIDE cron job
+  ansible.builtin.cron:
+    name: "AIDE check"
+    hour: "2"
+    minute: "0"
+    job: "/usr/bin/aide --check"
+    state: present
+
+- name: Disable unnecessary services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: no
+  loop:
+    - bluetooth
+    - cups
+    - avahi-daemon
+    - rpcbind
+    - nfs-common
+    - nfs-kernel-server

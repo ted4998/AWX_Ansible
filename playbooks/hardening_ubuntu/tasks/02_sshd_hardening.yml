@@ -1,0 +1,35 @@
+---
+# SSH hardening tasks for Ubuntu
+
+- name: Configure SSH security settings
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop:
+    - regexp: '^#?PermitRootLogin'
+      line: 'PermitRootLogin no'
+    - regexp: '^#?PasswordAuthentication'
+      line: 'PasswordAuthentication no'
+    - regexp: '^#?PubkeyAuthentication'
+      line: 'PubkeyAuthentication yes'
+    - regexp: '^#?X11Forwarding'
+      line: 'X11Forwarding no'
+    - regexp: '^#?MaxAuthTries'
+      line: 'MaxAuthTries 3'
+    - regexp: '^#?ClientAliveInterval'
+      line: 'ClientAliveInterval 300'
+    - regexp: '^#?ClientAliveCountMax'
+      line: 'ClientAliveCountMax 2'
+    - regexp: '^#?AllowTcpForwarding'
+      line: 'AllowTcpForwarding no'
+    - regexp: '^#?GatewayPorts'
+      line: 'GatewayPorts no'
+    - regexp: '^#?PermitTunnel'
+      line: 'PermitTunnel no'
+
+- name: Restart SSH service
+  ansible.builtin.service:
+    name: ssh
+    state: restarted

@@ -1,0 +1,100 @@
+---
+- name: Configure Windows Server
+  hosts: all
+  vars:
+    windows_version: "2022"
+    hostname: "{{ inventory_hostname }}"
+    timezone: "UTC"
+    admin_user: "Administrator"
+    admin_password: "{{ vault_admin_password | default('ChangeMe123!') }}"
+    domain_name: "{{ inventory_hostname }}.local"
+    features:
+      - Web-Server
+      - Web-Mgmt-Tools
+      - PowerShell
+      - RSAT-AD-Tools
+      - RSAT-DNS-Server
+      - RSAT-DHCP
+      - RSAT-GP
+      - RSAT-RDS-Tools
+
+  tasks:
+    - name: Set Windows hostname
+      win_hostname:
+        name: "{{ hostname }}"
+
+    - name: Set timezone
+      win_timezone:
+        timezone: "{{ timezone }}"
+
+    - name: Install Windows features
+      win_feature:
+        name: "{{ item }}"
+        state: present
+      loop: "{{ features }}"
+
+    - name: Configure Windows Firewall
+      win_firewall_rule:
+        name: "Allow SSH"
+        localport: 22
+        action: allow
+        direction: in
+        protocol: tcp
+        state: present
+        enabled: yes
+
+    - name: Configure Windows Defender
+      win_regedit:
+        path: HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender
+        name: DisableAntiSpyware
+        data: 0
+        type: dword
+
+    - name: Enable Windows Update
+      win_service:
+        name: wuauserv
+        state: started
+        start_mode: auto
+
+    - name: Configure Windows Update settings
+      win_regedit:
+        path: HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU
+        name: NoAutoUpdate
+        data: 0
+        type: dword
+
+    - name: Set password complexity requirements
+      win_regedit:
+        path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
+        name: PasswordComplexity
+        data: 1
+        type: dword
+
+    - name: Configure account lockout policy
+      win_regedit:
+        path: HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System
+        name: LockoutThreshold
+        data: 5
+        type: dword
+
+  post_tasks:
+    - name: Display configuration summary
+      ansible.builtin.debug:
+        msg: |
+          Windows {{ windows_version }} configuration completed!
+          
+          System Information:
+          - Hostname: {{ hostname }}
+          - Timezone: {{ timezone }}
+          
+          Security Features Enabled:
+          - Windows Firewall
+          - Windows Defender
+          - Automatic Updates
+          - Password Complexity
+          - Account Lockout Policy
+          
+          Next Steps:
+          1. Configure domain settings
+          2. Install additional software
+          3. Configure group policies 

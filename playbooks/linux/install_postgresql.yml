@@ -1,0 +1,28 @@
+---
+- name: Install PostgreSQL
+  hosts: all
+  become: true
+  tasks:
+    - name: Install PostgreSQL server package
+      ansible.builtin.package:
+        name: postgresql-server
+        state: present
+      when: ansible_os_family == "RedHat"
+
+    - name: Install PostgreSQL package (Debian)
+      ansible.builtin.package:
+        name: postgresql
+        state: present
+      when: ansible_os_family == "Debian"
+
+    - name: Initialize PostgreSQL DB (RedHat)
+      ansible.builtin.command: postgresql-setup --initdb
+      args:
+        creates: /var/lib/pgsql/data/postgresql.conf
+      when: ansible_os_family == "RedHat"
+
+    - name: Ensure PostgreSQL service is started and enabled
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: yes
