@@ -28,7 +28,7 @@ def main():
             'name': 'Manual Infrastructure Playbooks',
             'description': 'Manual project containing all infrastructure playbooks',
             'scm_type': '',  # Empty for manual project
-            'local_path': '/var/lib/awx/projects/infrastructure_playbooks_2025',
+            'local_path': '/var/lib/awx/projects/my_playbooks_manual',
             'organization': 1
         }
         
@@ -52,20 +52,20 @@ def main():
         print("📁 Creating project directory and copying playbooks...")
         
         # Create directory
-        os.system(f"docker exec awx_task mkdir -p /var/lib/awx/projects/my_playbooks_manual")
+        os.system(f"docker exec awx_task mkdir -p /var/lib/awx/projects/manual_infrastructure")
         
         # Copy all playbooks
-        os.system(f"docker cp playbooks/ awx_task:/var/lib/awx/projects/my_playbooks_manual/")
+        os.system(f"docker cp playbooks/ awx_task:/var/lib/awx/projects/manual_infrastructure/")
         
         # Copy additional files
-        os.system(f"docker cp inventory/ awx_task:/var/lib/awx/projects/my_playbooks_manual/")
-        os.system(f"docker cp README.md awx_task:/var/lib/awx/projects/my_playbooks_manual/")
+        os.system(f"docker cp inventory/ awx_task:/var/lib/awx/projects/manual_infrastructure/")
+        os.system(f"docker cp README.md awx_task:/var/lib/awx/projects/manual_infrastructure/")
         
         print("✅ Playbooks copied successfully")
         
         # Set proper permissions
-        os.system(f"docker exec awx_task chown -R awx:awx /var/lib/awx/projects/my_playbooks_manual")
-        os.system(f"docker exec awx_task chmod -R 755 /var/lib/awx/projects/my_playbooks_manual")
+        os.system(f"docker exec awx_task chown -R awx:awx /var/lib/awx/projects/manual_infrastructure")
+        os.system(f"docker exec awx_task chmod -R 755 /var/lib/awx/projects/manual_infrastructure")
         
     except Exception as e:
         print(f"❌ Error copying playbooks: {e}")
@@ -160,7 +160,7 @@ def main():
     
     print(f"\n🎉 Manual project '{project_name}' created successfully!")
     print(f"📁 Project ID: {project_id}")
-    print(f"📂 Local Path: /var/lib/awx/projects/my_playbooks_manual")
+    print(f"📂 Local Path: /var/lib/awx/projects/manual_infrastructure")
     
     print("\n📋 Next Steps:")
     print("1. Access AWX web interface at http://localhost")
